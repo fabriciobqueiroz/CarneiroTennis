@@ -1,0 +1,11 @@
+{
+  "appId": "com.altri.tennis",
+  "appName": "Altri Tennis",
+  "webDir": "public",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

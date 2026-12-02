@@ -1,0 +1,17 @@
+{
+  "name": "altri-tennis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Altri Tennis — torneios, ranking e quadras dos condomínios",
+  "scripts": {
+    "android:add": "cap add android",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

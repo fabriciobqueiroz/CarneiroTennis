@@ -1,0 +1,72 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependências
+        run: npm ci || npm install
+
+      - name: Criar projeto Android
+        run: |
+          rm -rf android
+          npx cap add android
+          # ícone, tela de abertura e cor do Altri Tennis
+          cp -r resources/android/res/* android/app/src/main/res/
+          # permissão de câmera para tirar foto direto do app
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />#' android/app/src/main/AndroidManifest.xml
+          # número da versão cresce a cada build, para o Android aceitar a atualização
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          sed -i "s/'APPVERSION'/'1.0.${{ github.run_number }}'/" public/index.html
+          npx cap sync android
+
+      - name: Assinatura fixa (permite atualizar sem desinstalar)
+        run: |
+          # usa sempre a mesma chave do repositório; sem isso cada build sai com uma assinatura nova
+          sed -i '0,/^android {/s//android {\n    signingConfigs {\n        debug {\n            storeFile file("${rootDir}\/..\/android-debug.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }/' android/app/build.gradle
+          grep -n -A7 "signingConfigs" android/app/build.gradle
+
+      - name: Montar APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../altri-tennis.apk
+
+      - name: Guardar APK nesta execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: altri-tennis-apk
+          path: altri-tennis.apk
+
+      - name: Publicar em "Releases" (link fixo para baixar no celular)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk altri-tennis.apk \
+            --title "Altri Tennis para Android (versão 1.0.${{ github.run_number }})" \
+            --notes "Baixe o arquivo altri-tennis.apk no celular Android e toque nele para instalar. Gerado automaticamente em $(date -u +'%d/%m/%Y %H:%M') UTC."

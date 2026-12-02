@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function admin() { return signed() && exists(/databases/$(database)/documents/admins/$(me())); }
+    function data() { return request.resource.data; }
+    function org() { return admin() || exists(/databases/$(database)/documents/verified/$(me())); }
+    function only(keys) { return data().diff(resource.data).affectedKeys().hasOnly(keys); }
+    function profOf(u) { return get(/databases/$(database)/documents/profiles/$(u)).data; }
+    function hasProf(u) { return exists(/databases/$(database)/documents/profiles/$(u)); }
+    // conta de atleta (criança): criada e controlada pelo responsável
+    function kidMe() { return hasProf(me()) && profOf(me()).get('kind', '') == 'kid'; }
+    function adultMe() { return signed() && !kidMe(); }
+    function guardianOf(u) { return hasProf(u) && profOf(u).get('kind', '') == 'kid' && profOf(u).get('guardian', '') == me(); }
+
+    match /admins/{uid} {
+      allow read: if signed() && uid == me();
+      allow write: if false;
+    }
+    match /orgRequests/{uid} {
+      allow read: if signed() && (resource.data.uid == me() || admin());
+      allow create: if adultMe() && uid == me() && data().uid == me();
+      allow delete: if signed() && (uid == me() || admin());
+    }
+    match /verified/{uid} {
+      allow read: if signed();
+      allow write: if admin();
+    }
+    match /profiles/{uid} {
+      allow read: if signed();
+      // responsável (adulto): o próprio perfil
+      allow create: if signed() && ((uid == me() && data().uid == me() && data().get('kind', 'adult') != 'kid' && data().name is string && data().name.size() > 0 && data().name.size() <= 50)
+        // atleta: criado pelo responsável, que fica gravado como guardian
+        || (adultMe() && uid != me() && data().uid == uid && data().kind == 'kid' && data().guardian == me() && data().name is string && data().name.size() > 0 && data().name.size() <= 30));
+      allow update: if signed() && ((uid == me() && resource.data.get('kind', 'adult') != 'kid' && data().get('kind', 'adult') != 'kid' && data().uid == me() && data().name.size() > 0 && data().name.size() <= 50)
+        || (resource.data.get('kind', '') == 'kid' && resource.data.guardian == me() && data().guardian == me() && data().kind == 'kid' && data().uid == uid));
+      allow delete: if signed() && ((uid == me() && resource.data.get('kind', 'adult') != 'kid') || resource.data.get('guardian', '') == me() || admin());
+    }
+    // dados privados da família (nome completo e nascimento das crianças, consentimentos): só o responsável
+    match /family/{uid} {
+      allow read, delete: if signed() && uid == me();
+      allow create, update: if adultMe() && uid == me() && data().owner == me();
+    }
+    match /posts/{id} {
+      allow read: if signed();
+      allow create: if adultMe() && data().author == me() && (data().kind == 'foto' || (data().kind == 'torneio' && org())) && data().imgs is list && data().imgs.size() <= 5 && data().caption is string && data().caption.size() <= 1500;
+      allow update: if signed() && resource.data.author == me() && data().author == me() && data().kind == resource.data.kind;
+      allow delete: if signed() && (resource.data.author == me() || admin());
+    }
+    match /images/{id} {
+      allow read: if signed();
+      allow create: if adultMe() && data().owner == me() && data().data is string && data().data.size() < 700000;
+      allow delete: if signed() && (resource.data.owner == me() || admin());
+    }
+    match /comments/{id} {
+      allow read: if signed();
+      allow create: if adultMe() && data().author == me() && data().text is string && data().text.size() > 0 && data().text.size() <= 500;
+      allow delete: if signed() && (resource.data.author == me() || admin());
+    }
+    match /likes/{id} {
+      allow read: if signed();
+      allow create: if signed() && data().user == me() && id == data().post + '__' + me();
+      allow delete: if signed() && (resource.data.user == me() || admin());
+    }
+    // inscrições: feitas pelo responsável em nome do atleta
+    match /going/{id} {
+      allow read: if signed();
+      allow create, update: if signed() && id == data().post + '__' + data().user && guardianOf(data().user) && (resource == null || resource.data.user == data().user);
+      allow delete: if signed() && (guardianOf(resource.data.user) || admin());
+    }
+    match /saves/{id} {
+      allow read: if signed() && resource.data.user == me();
+      allow create: if signed() && data().user == me() && id == data().post + '__' + me();
+      allow delete: if signed() && (resource.data.user == me() || admin());
+    }
+    match /live/{id} {
+      allow read: if true;
+      allow create: if adultMe() && data().ed is list && data().ed.size() <= 8 && me() in data().ed && data().pts is string && data().pts.size() <= 1000;
+      allow update: if adultMe() && me() in resource.data.ed && data().ed == resource.data.ed && data().post == resource.data.post && data().pts is string && data().pts.size() <= 1000;
+      allow delete: if signed() && (me() in resource.data.ed || admin());
+    }
+    match /brackets/{id} {
+      allow read: if true;
+      allow create, update: if signed() && data().post == id && data().cats is list && data().cats.size() <= 30 && (admin() || (org() && get(/databases/$(database)/documents/posts/$(id)).data.author == me()));
+      allow delete: if signed() && (admin() || get(/databases/$(database)/documents/posts/$(id)).data.author == me());
+    }
+    match /blocks/{uid} {
+      allow read: if signed() && resource.data.owner == me();
+      allow create, update: if adultMe() && uid == me() && data().owner == me() && data().uids is list && data().uids.size() <= 500;
+      allow delete: if signed() && uid == me();
+    }
+    match /visits/{id} {
+      allow read: if admin();
+      allow create, update: if signed() && data().user == me() && id == data().day + '__' + me();
+      allow delete: if signed() && (resource.data.user == me() || admin());
+    }
+    match /reports/{id} {
+      allow create: if signed() && data().by == me();
+      allow read, delete: if admin();
+    }
+  }
+}
