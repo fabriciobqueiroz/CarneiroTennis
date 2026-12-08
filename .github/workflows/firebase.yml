@@ -5,8 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# id-token: o GitHub prova ao Google que é este repositório (sem chave guardada)
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: firebase-hosting
@@ -15,21 +17,17 @@ concurrency:
 jobs:
   hosting:
     runs-on: ubuntu-latest
-    env:
-      # chave da conta de serviço do Firebase, guardada em Settings → Secrets → Actions
-      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Marcar versão
         run: sed -i "s/'APPVERSION'/'web.${{ github.run_number }}'/" public/index.html
-      - name: Avisar que falta a chave
-        if: env.SA == ''
-        run: echo "::warning::Falta o segredo FIREBASE_SERVICE_ACCOUNT. O site em carneiro-tennis.web.app não foi atualizado automaticamente."
-      - name: Publicar em carneiro-tennis.web.app
-        if: env.SA != ''
-        uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Entrar no Google como a conta que publica o site
+        uses: google-github-actions/auth@v2
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: live
-          projectId: carneiro-tennis
+          workload_identity_provider: projects/310968845921/locations/global/workloadIdentityPools/github/providers/carneirotennis
+          service_account: github-hosting@carneiro-tennis.iam.gserviceaccount.com
+      - name: Publicar em carneiro-tennis.web.app
+        run: npx -y firebase-tools@latest deploy --only hosting --project carneiro-tennis --non-interactive
