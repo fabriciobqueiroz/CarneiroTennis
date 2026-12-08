@@ -25,9 +25,15 @@ jobs:
       - name: Marcar versão
         run: sed -i "s/'APPVERSION'/'web.${{ github.run_number }}'/" public/index.html
       - name: Entrar no Google como a conta que publica o site
+        id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/310968845921/locations/global/workloadIdentityPools/github/providers/carneirotennis
           service_account: github-hosting@carneiro-tennis.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
       - name: Publicar em carneiro-tennis.web.app
-        run: npx -y firebase-tools@latest deploy --only hosting --project carneiro-tennis --non-interactive
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          MSG: ${{ github.event.head_commit.message }}
+        run: node tools/deploy-hosting.mjs
