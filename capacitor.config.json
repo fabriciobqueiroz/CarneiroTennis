@@ -1,6 +1,6 @@
 {
-  "appId": "com.altri.tennis",
-  "appName": "Altri Tennis",
+  "appId": "com.carneiro.tennis",
+  "appName": "Carneiro Tennis",
   "webDir": "public",
   "android": {
     "allowMixedContent": false

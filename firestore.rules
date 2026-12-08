@@ -39,7 +39,8 @@ service cloud.firestore {
     }
     // dados privados da família (nome completo e nascimento das crianças, consentimentos): só o responsável
     match /family/{uid} {
-      allow read, delete: if signed() && uid == me();
+      allow read: if signed() && resource.data.owner == me();
+      allow delete: if signed() && uid == me();
       allow create, update: if adultMe() && uid == me() && data().owner == me();
     }
     match /posts/{id} {

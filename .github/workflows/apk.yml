@@ -34,7 +34,7 @@ jobs:
         run: |
           rm -rf android
           npx cap add android
-          # ícone, tela de abertura e cor do Altri Tennis
+          # ícone, tela de abertura e cor do Carneiro Tennis
           cp -r resources/android/res/* android/app/src/main/res/
           # permissão de câmera para tirar foto direto do app
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />#' android/app/src/main/AndroidManifest.xml
@@ -54,19 +54,19 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../altri-tennis.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../carneiro-tennis.apk
 
       - name: Guardar APK nesta execução
         uses: actions/upload-artifact@v4
         with:
-          name: altri-tennis-apk
-          path: altri-tennis.apk
+          name: carneiro-tennis-apk
+          path: carneiro-tennis.apk
 
       - name: Publicar em "Releases" (link fixo para baixar no celular)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk --yes --cleanup-tag || true
-          gh release create apk altri-tennis.apk \
-            --title "Altri Tennis para Android (versão 1.0.${{ github.run_number }})" \
-            --notes "Baixe o arquivo altri-tennis.apk no celular Android e toque nele para instalar. Gerado automaticamente em $(date -u +'%d/%m/%Y %H:%M') UTC."
+          gh release create apk carneiro-tennis.apk \
+            --title "Carneiro Tennis para Android (versão 1.0.${{ github.run_number }})" \
+            --notes "Baixe o arquivo carneiro-tennis.apk no celular Android e toque nele para instalar. Gerado automaticamente em $(date -u +'%d/%m/%Y %H:%M') UTC."
