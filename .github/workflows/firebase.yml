@@ -1,0 +1,35 @@
+name: Publicar no Firebase (carneiro-tennis.web.app)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-hosting
+  cancel-in-progress: true
+
+jobs:
+  hosting:
+    runs-on: ubuntu-latest
+    env:
+      # chave da conta de serviço do Firebase, guardada em Settings → Secrets → Actions
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Marcar versão
+        run: sed -i "s/'APPVERSION'/'web.${{ github.run_number }}'/" public/index.html
+      - name: Avisar que falta a chave
+        if: env.SA == ''
+        run: echo "::warning::Falta o segredo FIREBASE_SERVICE_ACCOUNT. O site em carneiro-tennis.web.app não foi atualizado automaticamente."
+      - name: Publicar em carneiro-tennis.web.app
+        if: env.SA != ''
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: carneiro-tennis
