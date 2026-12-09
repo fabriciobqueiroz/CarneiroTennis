@@ -1968,14 +1968,10 @@ function startData(uid) {
   Object.assign(S, {raw: {}, blocks: [], posts: [], likes: [], going: [], comments: [], follows: [], saves: [], profiles: {}, reports: [], matches: [], courts: [], bookings: [], seeking: [], ads: [], brackets: [], lives: [], verified: {}, stack: [], route: {t: 'home'}, editing: false, onboard: false, mver: 0});
   const db = S.db, since = dayKey(Date.now() - 2 * 864e5);
   unsubs.push(sub(db.collection('posts').orderBy('created', 'desc').limit(300), d => { S.raw.posts = d; applyBlocks(); deep(); }));
-  for (const c of ['likes', 'going', 'follows']) unsubs.push(sub(db.collection(c).limit(3000), d => { S[c] = d; }));
+  for (const c of ['likes', 'going']) unsubs.push(sub(db.collection(c).limit(3000), d => { S[c] = d; }));
   unsubs.push(sub(db.collection('saves').where('user', '==', uid).limit(1000), d => { S.saves = d; }, true));
   unsubs.push(sub(db.collection('comments').orderBy('created', 'asc').limit(3000), d => { S.raw.comments = d; applyBlocks(); }));
-  unsubs.push(sub(db.collection('matches').orderBy('created', 'desc').limit(4000), d => { S.matches = d; S.mver++; }));
-  unsubs.push(sub(db.collection('courts').limit(300), d => { S.courts = d; deep(); }, true));
-  unsubs.push(sub(db.collection('bookings').where('date', '>=', since).limit(3000), d => { S.bookings = d; }, true));
-  unsubs.push(sub(db.collection('seeking').limit(1000), d => { S.seeking = d; }, true));
-  unsubs.push(sub(db.collection('ads').orderBy('created', 'desc').limit(500), d => { S.ads = d; }, true));
+  // Carneiro: sem quadras, reservas, jogos, procuro dupla, classificados e seguir (as regras bloqueiam essas leituras)
   unsubs.push(sub(db.collection('brackets').limit(300), d => { S.brackets = d; }, true));
   if (!String(S.email || '').endsWith(KIDDOM)) unsubs.push(sub(db.collection('family').where('owner', '==', uid).limit(1), d => { S.fam = d[0] || {}; }, true));
   unsubs.push(sub(db.collection('live').where('upd', '>=', Date.now() - 3 * 864e5).limit(200), d => { S.lives = d; }, true));
